@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบโหวตยอดนิยม - Miss Beauty Pageant</title>
+  
+  <!-- นำเข้าฟอนต์ Prompt -->
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  
+  <!-- นำเข้า Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- นำเข้า React และ ReactDOM แบบ Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- นำเข้า Babel สำหรับแปลง JSX ในเบราว์เซอร์ -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #0f172a;
+    }
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translate(-50%, -20px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .animate-fade-in-down {
+      animation: fadeInDown 0.3s ease-out forwards;
+    }
+    /* ซ่อนลูกศรใน input number */
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+  </style>
+
+  <!-- เชื่อมต่อ Firebase Modular SDK ผ่าน ES Modules -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    
+    // ตั้งค่า Firebase ตามที่คุณให้มา
+    const firebaseConfig = {
+      apiKey: "AIzaSyBUvCmabztBy6zf1vBcUWlo4ZbpNvrETe4",
+      authDomain: "point-facd9.firebaseapp.com",
+      projectId: "point-facd9",
+      storageBucket: "point-facd9.firebasestorage.app",
+      messagingSenderId: "1019887849904",
+      appId: "1:1019887849904:web:a76801d87af6d83f5b8675",
+      measurementId: "G-64F4HY441N"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // เปิดให้ React นำไปใช้งานได้
+    window.db = db;
+    window.firebaseFirestore = { collection, doc, onSnapshot, setDoc, updateDoc, writeBatch };
+    
+    // ส่งสัญญาณให้ React ทราบว่า Firebase พร้อมทำงานแล้ว
+    window.dispatchEvent(new Event('firebase-ready'));
+  </script>
+</head>
+<body>
+  <!-- จุดเริ่มต้นของ React App -->
+  <div id="root"></div>
+
+  <!-- เขียนโค้ด React (JSX) ภายใน tag นี้ -->
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    // --- สร้าง Icon Components แบบ Inline SVG (แทนการใช้ lucide-react) ---
+    const Settings = ({className}) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>);
+    const Save = ({className}) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>);
+    const ArrowLeft = ({className}) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>);
+    const Trophy = ({className}) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>);
+    const CheckCircle = ({className}) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>);
+    const Plus = ({className}) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>);
+
+    // --- ข้อมูลตั้งต้นเมื่อ Database ว่างเปล่า ---
+    const defaultNames = [
+      'อรทัย (แอน)', 'กัญญา (เกรซ)', 'มาลี (มายด์)', 'สุชาดา (ฟ้า)',
+      'พรทิพย์ (แพร)', 'นภัสสร (น้ำ)', 'รินรดา (ริน)', 'ชญาดา (ชมพู่)',
+      'ปาริชาติ (ปลา)', 'พิมพิกา (พิม)', 'อลิสา (อลิส)', 'มาริสา (เมย์)'
+    ];
+    const initialContestants = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      name: defaultNames[i],
+      score: 0,
+    }));
+
+    // --- ตัวแอปพลิเคชันหลัก ---
+    function App() {
+      const [isFirebaseReady, setIsFirebaseReady] = useState(!!window.db);
+      const [contestants, setContestants] = useState([]);
+      const [inputValues, setInputValues] = useState({});
+      const [isSettingsMode, setIsSettingsMode] = useState(false);
+      const [tempNames, setTempNames] = useState({});
+      const [toastMessage, setToastMessage] = useState(null);
+
+      // รอจนกว่า Firebase Object จะพร้อม
+      useEffect(() => {
+        const handleReady = () => setIsFirebaseReady(true);
+        window.addEventListener('firebase-ready', handleReady);
+        return () => window.removeEventListener('firebase-ready', handleReady);
+      }, []);
+
+      // ดึงข้อมูล Real-time จาก Firestore
+      useEffect(() => {
+        if (!isFirebaseReady) return;
+
+        const { collection, onSnapshot, doc, writeBatch } = window.firebaseFirestore;
+        const contestantsRef = collection(window.db, 'contestants');
+
+        const unsubscribe = onSnapshot(contestantsRef, (snapshot) => {
+          if (snapshot.empty) {
+            // หาก Collection ว่าง ให้ทำการสร้างข้อมูลตั้งต้น 12 คน
+            const batch = writeBatch(window.db);
+            initialContestants.forEach(c => {
+              const docRef = doc(window.db, 'contestants', String(c.id));
+              batch.set(docRef, c);
+            });
+            batch.commit();
+          } else {
+            // โหลดข้อมูลล่าสุดมาแสดงผล
+            const data = [];
+            snapshot.forEach(doc => data.push(doc.data()));
+            // จัดเรียงตาม id ก่อน 1-12
+            data.sort((a, b) => a.id - b.id);
+            setContestants(data);
+          }
+        }, (error) => {
+          console.error("Firestore error:", error);
+          showToast("เชื่อมต่อข้อมูลไม่สำเร็จ โปรดตรวจสอบ Rules ใน Firebase");
+        });
+
+        return () => unsubscribe();
+      }, [isFirebaseReady]);
+
+      // เรียงลำดับผู้เข้าประกวด
+      const leaderboard = useMemo(() => {
+        return [...contestants].sort((a, b) => b.score - a.score);
+      }, [contestants]);
+
+      // แสดง Toast
+      const showToast = (msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3000);
+      };
+
+      // ----- ฟังก์ชันสำหรับหน้าบันทึกยอด (เขียนลง Firebase) -----
+      const handleInputChange = (id, value) => {
+        setInputValues(prev => ({ ...prev, [id]: value }));
+      };
+
+      const handleAddGarland = async (id) => {
+        const amountToAdd = parseInt(inputValues[id]) || 0;
+        if (amountToAdd <= 0) return;
+
+        const currentScore = contestants.find(c => c.id === id)?.score || 0;
+
+        try {
+          const { doc, updateDoc } = window.firebaseFirestore;
+          const docRef = doc(window.db, 'contestants', String(id));
+          
+          // อัปเดตคะแนนไปที่ Firestore
+          await updateDoc(docRef, { score: currentScore + amountToAdd });
+          
+          setInputValues(prev => ({ ...prev, [id]: '' }));
+          showToast(`เพิ่ม ${amountToAdd} พวง ให้เบอร์ ${id} สำเร็จ!`);
+        } catch (error) {
+          console.error("Error updating score:", error);
+          showToast("บันทึกไม่สำเร็จ! ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต");
+        }
+      };
+
+      // ----- ฟังก์ชันสำหรับหน้าตั้งค่า -----
+      const openSettings = () => {
+        const namesMap = {};
+        contestants.forEach(c => namesMap[c.id] = c.name);
+        setTempNames(namesMap);
+        setIsSettingsMode(true);
+      };
+
+      const saveSettings = async () => {
+        try {
+          const { doc, writeBatch } = window.firebaseFirestore;
+          const batch = writeBatch(window.db);
+          
+          // ตรวจสอบและอัปเดตเฉพาะคนที่ชื่อเปลี่ยนไป
+          contestants.forEach(c => {
+            const newName = tempNames[c.id];
+            if (newName && newName !== c.name) {
+              const docRef = doc(window.db, 'contestants', String(c.id));
+              batch.update(docRef, { name: newName });
+            }
+          });
+          
+          await batch.commit();
+          setIsSettingsMode(false);
+          showToast('บันทึกชื่อสำเร็จ!');
+        } catch (error) {
+          console.error("Error updating names:", error);
+          showToast("เปลี่ยนชื่อไม่สำเร็จ! โปรดลองอีกครั้ง");
+        }
+      };
+
+      const handleNameChange = (id, newName) => {
+        setTempNames(prev => ({ ...prev, [id]: newName }));
+      };
+
+      // ================= หน้าจอ Loading ระหว่างรอข้อมูล =================
+      if (!isFirebaseReady || contestants.length === 0) {
+        return (
+          <div className="h-screen w-full flex flex-col items-center justify-center bg-[conic-gradient(at_top_right,_var(--tw-gradient-stops))] from-slate-900 via-purple-950 to-slate-900 text-amber-400 font-bold" style={{ fontFamily: "'Prompt', sans-serif" }}>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-amber-400 mb-4"></div>
+            <p className="text-2xl">กำลังเชื่อมต่อฐานข้อมูล...</p>
+            <p className="text-sm text-slate-400 font-normal mt-2">โปรดตรวจสอบว่าได้ตั้งค่า Firestore Security Rules แล้ว</p>
+          </div>
+        );
+      }
+
+      // ================= ส่วนแสดงผลหน้าตั้งค่า =================
+      if (isSettingsMode) {
+        return (
+          <div className="h-screen w-full bg-[conic-gradient(at_top_right,_var(--tw-gradient-stops))] from-slate-900 via-purple-950 to-slate-900 text-white p-4 flex flex-col">
+            <div className="flex justify-between items-center mb-6 bg-white/10 backdrop-blur-md p-4 rounded-2xl shadow-lg border border-white/20">
+              <div className="flex items-center gap-4">
+                <button onClick={() => setIsSettingsMode(false)} className="hover:text-amber-400 transition-colors p-2 bg-white/5 rounded-full">
+                  <ArrowLeft className="w-6 h-6" />
+                </button>
+                <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-500">
+                  ตั้งค่าชื่อผู้เข้าประกวด
+                </h1>
+              </div>
+              <button 
+                onClick={saveSettings}
+                className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg active:scale-95 border border-green-400/30"
+              >
+                <Save className="w-5 h-5" /> บันทึก
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 flex-1 overflow-y-auto pr-2 pb-10">
+              {contestants.map(c => (
+                <div key={c.id} className="bg-white/5 backdrop-blur-sm p-4 rounded-2xl border border-white/10 flex flex-col gap-2 hover:border-amber-500/30 transition-colors">
+                  <label className="text-amber-400 font-semibold text-sm flex items-center gap-2">
+                    <span className="bg-amber-400/20 px-2 py-0.5 rounded-md text-amber-300">No.{c.id}</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={tempNames[c.id] || ''}
+                    onChange={(e) => handleNameChange(c.id, e.target.value)}
+                    className="w-full bg-black/40 text-white px-4 py-2.5 rounded-xl border border-white/10 focus:border-amber-400 focus:bg-black/60 focus:outline-none transition-all font-medium"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      // ================= ส่วนแสดงผลหน้าหลัก (นับยอด) =================
+      return (
+        <div className="h-screen w-full bg-[conic-gradient(at_top_right,_var(--tw-gradient-stops))] from-slate-900 via-purple-950 to-slate-900 text-white flex flex-col p-2 md:p-4 overflow-hidden relative">
+          
+          {/* Toast */}
+          {toastMessage && (
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-50 animate-fade-in-down">
+              <div className="bg-gradient-to-r from-emerald-500 to-green-600 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 font-bold border border-white/20">
+                <CheckCircle className="w-6 h-6" /> {toastMessage}
+              </div>
+            </div>
+          )}
+
+          {/* Header & Leaderboard */}
+          <div className="flex flex-col md:flex-row justify-between items-center bg-white/10 backdrop-blur-md p-3 md:p-4 rounded-2xl border border-white/20 mb-3 md:mb-4 gap-4 shrink-0 shadow-[0_8px_30px_rgb(0,0,0,0.12)]">
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl md:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-500 flex items-center gap-2">
+                ✨ แผงนับยอดพวงมาลัย
+              </h1>
+            </div>
+            
+            {/* Top 3 แบบแถวเดียว พรีเมียม */}
+            <div className="flex flex-wrap justify-center gap-3 md:gap-4 bg-black/20 px-5 py-2.5 rounded-xl border border-white/5 shadow-inner">
+              {leaderboard[0] && (
+                <div className="flex items-center gap-2 text-amber-400 font-bold px-3 py-1 bg-amber-400/10 rounded-lg border border-amber-400/20">
+                  <Trophy className="w-5 h-5" /> 1. {leaderboard[0].name} <span className="text-white bg-amber-500/30 px-2 py-0.5 rounded-md ml-1">{leaderboard[0].score.toLocaleString()}</span>
+                </div>
+              )}
+              {leaderboard[1] && (
+                <div className="flex items-center gap-2 text-slate-300 font-bold px-3 py-1 bg-slate-400/10 rounded-lg border border-slate-400/20">
+                  <span className="text-lg">🥈</span> 2. {leaderboard[1].name} <span className="text-white bg-slate-500/40 px-2 py-0.5 rounded-md ml-1">{leaderboard[1].score.toLocaleString()}</span>
+                </div>
+              )}
+              {leaderboard[2] && (
+                <div className="flex items-center gap-2 text-orange-300 font-bold px-3 py-1 bg-orange-400/10 rounded-lg border border-orange-400/20">
+                  <span className="text-lg">🥉</span> 3. {leaderboard[2].name} <span className="text-white bg-orange-500/40 px-2 py-0.5 rounded-md ml-1">{leaderboard[2].score.toLocaleString()}</span>
+                </div>
+              )}
+            </div>
+
+            <button 
+              onClick={openSettings}
+              className="bg-white/5 hover:bg-white/10 text-amber-100 p-2.5 rounded-xl transition-colors border border-white/10 hidden md:block backdrop-blur-sm"
+              title="ตั้งค่าชื่อ"
+            >
+              <Settings className="w-6 h-6" />
+            </button>
+
+            {/* ปุ่มตั้งค่าสำหรับมือถือ */}
+            <button onClick={openSettings} className="md:hidden absolute top-4 right-4 text-amber-200 bg-black/20 p-2 rounded-lg border border-white/10">
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Grid 12 ช่อง */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 md:gap-4 flex-1 min-h-0">
+            {contestants.map((c) => (
+              <div key={c.id} className="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 md:p-4 flex flex-col justify-between shadow-lg hover:border-amber-400/40 hover:bg-white/10 transition-all group">
+                
+                <div className="flex justify-between items-start mb-2">
+                  <div className="bg-gradient-to-r from-amber-200 to-yellow-500 text-yellow-950 px-3 py-0.5 rounded-full text-xs font-bold shadow-sm">
+                    No.{c.id}
+                  </div>
+                </div>
+
+                {/* ส่วนแสดงคะแนนและชื่อ (จัดกลาง) */}
+                <div className="flex flex-col flex-1 justify-center items-center text-center my-2">
+                  <div className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-100 to-amber-500 drop-shadow-sm leading-none mb-2 group-hover:scale-105 transition-transform">
+                    {c.score.toLocaleString()}
+                  </div>
+                  <div className="font-semibold text-gray-200 text-sm md:text-base leading-tight line-clamp-2 w-full">
+                    {c.name}
+                  </div>
+                </div>
+
+                {/* ส่วนกรอกตัวเลข */}
+                <div className="flex gap-2 mt-auto">
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="+จำนวน"
+                    value={inputValues[c.id] || ''}
+                    onChange={(e) => handleInputChange(c.id, e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddGarland(c.id)}
+                    className="w-full bg-black/40 text-amber-200 px-3 py-2 rounded-xl text-center text-lg font-bold border border-white/10 focus:border-amber-400 focus:bg-black/60 focus:outline-none placeholder-gray-500 transition-all shadow-inner"
+                  />
+                  <button 
+                    onClick={() => handleAddGarland(c.id)}
+                    className="bg-gradient-to-br from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white px-3 md:px-4 rounded-xl flex items-center justify-center transition-all shadow-[0_0_15px_rgba(245,158,11,0.3)] active:scale-95 border border-amber-300/30"
+                  >
+                    <Plus className="w-6 h-6 text-orange-950" />
+                  </button>
+                </div>
+
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    // --- สั่ง Render App ไปที่ DOM ---
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
